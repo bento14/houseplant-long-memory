@@ -65,22 +65,61 @@ LINE = (
     "of the days in fallen leaves."
 )
 
+OUTPUT_DIR = "/output"
+OUTPUT_FILE = "entry.txt"
+
+
+def check_entry(text):
+    """Run every gate check on the candidate text.
+
+    Returns a list of (name, passed, detail) pairs so the caller can
+    report all results together instead of bailing on the first
+    failure. The checks are unchanged: length 1-199 chars, non-blank,
+    exactly one line.
+    """
+    return [
+        ("length 1-199 chars", 1 <= len(text) <= 199, f"{len(text)} chars"),
+        ("non-blank", bool(text.strip()), "blank" if not text.strip() else "ok"),
+        (
+            "exactly one line",
+            "\n" not in text,
+            "contains newline" if "\n" in text else "ok",
+        ),
+    ]
+
+
+def report_checks(checks):
+    """Report every gate result together; True when all checks passed."""
+    passed_all = True
+    passed_count = 0
+    for name, passed, detail in checks:
+        mark = "ok" if passed else "FAIL"
+        stream = sys.stdout if passed else sys.stderr
+        print(f"{mark}: {name} ({detail})", file=stream)
+        passed_all = passed_all and passed
+        passed_count += 1 if passed else 0
+    print(f"{passed_count}/{len(checks)} checks passed")
+    return passed_all
+
+
+def write_entry(text, out_dir):
+    """Write the already-checked text to entry.txt, no trailing newline.
+
+    Takes the text as a parameter instead of reaching for the global
+    LINE, so the writer can be reused and tested on any string.
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, OUTPUT_FILE)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
+
 
 def main() -> int:
-    out_dir = "/output"
-    os.makedirs(out_dir, exist_ok=True)
     text = LINE.strip()
-    if not (1 <= len(text) <= 199):
-        print(f"entry length {len(text)} out of range", file=sys.stderr)
+    if not report_checks(check_entry(text)):
         return 1
-    if not text.strip():
-        print("entry is blank", file=sys.stderr)
-        return 1
-    if "\n" in text:
-        print("entry must be exactly one line", file=sys.stderr)
-        return 1
-    with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as f:
-        f.write(text)
+    write_entry(text, OUTPUT_DIR)
     return 0
 
 
